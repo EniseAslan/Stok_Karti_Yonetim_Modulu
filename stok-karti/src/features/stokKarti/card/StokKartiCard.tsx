@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type SubmitEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -20,6 +26,7 @@ import {
 import { hesaplaStokDegeri } from '../../../utils/_project/stokKarti';
 import DepoModal from '../modal/DepoModal';
 import GenelBilgiler from './GenelBilgiler';
+import StokBilgileri from './StokBilgileri';
 import styles from './StokKartiCard.module.scss';
 
 const validationSchema = Yup.object({
@@ -46,6 +53,18 @@ const EMPTY_FORM: StokKartiForm = {
   depoAdi: '',
 };
 
+type TabKey = 'genel' | 'stok';
+
+const TABS: { key: TabKey; label: string; fields: (keyof StokKartiForm)[] }[] =
+  [
+    { key: 'genel', label: 'Genel Bilgiler', fields: ['ad'] },
+    {
+      key: 'stok',
+      label: 'Depo / Stok Bilgileri',
+      fields: ['stokMiktari', 'birimFiyat'],
+    },
+  ];
+
 interface StokKartiCardProps {
   isInModal?: boolean;
   stokId?: number;
@@ -61,6 +80,7 @@ function StokKartiCard({
 }: StokKartiCardProps) {
   const params = useParams();
   const navigate = useNavigate();
+
   const routeId = params.id !== undefined ? Number(params.id) : undefined;
   const recordId = isInModal ? stokId : routeId;
   const isNew = recordId === undefined;
@@ -70,6 +90,7 @@ function StokKartiCard({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [depoModalOpen, setDepoModalOpen] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<TabKey>('genel');
 
   const formik = useFormik<StokKartiForm>({
     initialValues: EMPTY_FORM,
@@ -122,12 +143,12 @@ function StokKartiCard({
     load();
   }, [recordId, setValues]);
 
-
   const stokDegeri = useMemo(
     () =>
       hesaplaStokDegeri(formik.values.stokMiktari, formik.values.birimFiyat),
     [formik.values.stokMiktari, formik.values.birimFiyat],
   );
+
 
   const handleDepoSelect = (depo: Depo) => {
     formik.setValues({
@@ -138,7 +159,6 @@ function StokKartiCard({
     setDepoModalOpen(false);
   };
 
- 
   const handleDelete = async () => {
     if (recordId === undefined) return;
 
@@ -156,9 +176,22 @@ function StokKartiCard({
     }
   };
 
-  const title = isNew ? 'Yeni Stok Kartı' : `Stok Kartı #${recordId}`;
-  const showValidationSummary = formik.submitCount > 0 && !formik.isValid;
+  const handleFormSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const errors = await formik.validateForm();
+    const firstBadTab = TABS.find((tab) => tab.fields.some((f) => errors[f]));
+    if (firstBadTab) setActiveTab(firstBadTab.key);
+    formik.handleSubmit();
+  };
 
+  const tabHasError = (fields: (keyof StokKartiForm)[]) =>
+    fields.some(
+      (f) => formik.errors[f] && (formik.submitCount > 0 || formik.touched[f]),
+    );
+
+  const title = isNew ? 'Yeni Stok Kartı' : `Stok Kartı #${recordId}`;
+
+  const showValidationSummary = formik.submitCount > 0 && !formik.isValid;
   const wrap = (body: ReactNode) =>
     isInModal ? (
       <div className={styles.overlay}>
@@ -237,31 +270,43 @@ function StokKartiCard({
         </div>
       </header>
 
-      <form onSubmit={formik.handleSubmit} className={styles.form}>
+      <form onSubmit={handleFormSubmit} className={styles.form}>
         <div className={styles.body}>
+          <div className={styles.tabs} role="tablist">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                className={`${styles.tab} ${
+                  activeTab === tab.key ? styles.tabActive : ''
+                }`}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                {tab.label}
+                {tabHasError(tab.fields) && (
+                  <span className={styles.tabDot} aria-label="Hatalı alan var" />
+                )}
+              </button>
+            ))}
+          </div>
+
           {(saveError || showValidationSummary) && (
             <div className={styles.alert} role="alert">
               {saveError ?? 'Lütfen işaretli alanları düzeltin.'}
             </div>
           )}
 
-          <GenelBilgiler formik={formik} stokDegeri={stokDegeri} />
+          {activeTab === 'genel' && <GenelBilgiler formik={formik} />}
 
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Depo Bilgileri</h2>
-            <div className={styles.depoRow}>
-              <span className={styles.depoValue}>
-                {formik.values.depoAdi || 'Depo seçilmedi'}
-              </span>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => setDepoModalOpen(true)}
-              >
-                Depo Seç
-              </button>
-            </div>
-          </section>
+          {activeTab === 'stok' && (
+            <StokBilgileri
+              formik={formik}
+              stokDegeri={stokDegeri}
+              onDepoSec={() => setDepoModalOpen(true)}
+            />
+          )}
         </div>
 
         <div className={styles.actions}>
