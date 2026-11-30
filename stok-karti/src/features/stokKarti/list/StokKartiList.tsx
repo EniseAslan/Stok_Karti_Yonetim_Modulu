@@ -19,15 +19,16 @@ import {
 } from '../../../utils/_project/stokKarti';
 import StokKartiCard from '../card/StokKartiCard';
 import styles from './StokKartiList.module.scss';
+import StokRapor from './StokRapor';
 
 type KategoriFilter = Kategori | 'ALL';
 type DurumFilter = Durum | 'ALL';
+type ViewKey = 'liste' | 'rapor';
 
 interface NotificationState {
   message: string;
   type: 'success' | 'error';
 }
-
 
 interface LocationState {
   notification?: string;
@@ -42,6 +43,7 @@ function StokKartiList() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState<number>(0);
 
+  const [activeView, setActiveView] = useState<ViewKey>('liste');
   const [search, setSearch] = useState<string>('');
   const [kategoriFilter, setKategoriFilter] = useState<KategoriFilter>('ALL');
   const [durumFilter, setDurumFilter] = useState<DurumFilter>('ALL');
@@ -50,22 +52,22 @@ function StokKartiList() {
   );
   const [quickEditId, setQuickEditId] = useState<number | null>(null);
 
- useEffect(() => {
-  const load = async () => {
-    try {
-      const data = await getStokKartlari();
-      const valid = data.filter(
-        (i) => i && typeof i.ad === 'string' && typeof i.kod === 'string',
-      );
-      setItems(valid);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Bilinmeyen hata');
-    } finally {
-      setLoading(false);
-    }
-  };
-  load();
-}, [reloadKey]);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await getStokKartlari();
+        const valid = data.filter(
+          (i) => i && typeof i.ad === 'string' && typeof i.kod === 'string',
+        );
+        setItems(valid);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Bilinmeyen hata');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [reloadKey]);
 
   useEffect(() => {
     const state = location.state as LocationState | null;
@@ -166,7 +168,7 @@ function StokKartiList() {
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>Stok Kartları</h1>
-          <p className={styles.subtitle}>{filtered.length} kayıt listeleniyor</p>
+          <p className={styles.subtitle}>{items.length} kayıt var</p>
         </div>
         <Link to="/stok-karti/yeni" className={styles.newButton}>
           + Yeni Stok Kartı
@@ -193,205 +195,242 @@ function StokKartiList() {
         </div>
       ) : (
         <>
-          <section className={styles.summary}>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryLabel}>Listelenen kalem</span>
-              <span className={styles.summaryValue}>{filtered.length}</span>
-            </div>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryLabel}>Aktif kart</span>
-              <span className={styles.summaryValue}>{activeCount}</span>
-            </div>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryLabel}>Toplam stok değeri</span>
-              <span className={styles.summaryValue}>
-                {formatCurrency(totalValue)}
-              </span>
-            </div>
-          </section>
-
-          <div className={styles.toolbar}>
-            <input
-              type="text"
-              className={styles.search}
-              placeholder="Ad veya kod ara…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-
-            <select
-              className={styles.select}
-              value={kategoriFilter}
-              onChange={(e) =>
-                setKategoriFilter(e.target.value as KategoriFilter)
-              }
+          <div className={styles.viewTabs} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'liste'}
+              className={`${styles.viewTab} ${
+                activeView === 'liste' ? styles.viewTabActive : ''
+              }`}
+              onClick={() => setActiveView('liste')}
             >
-              <option value="ALL">Tüm kategoriler</option>
-              {KATEGORI_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={styles.select}
-              value={durumFilter}
-              onChange={(e) => setDurumFilter(e.target.value as DurumFilter)}
+              Kartlar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'rapor'}
+              className={`${styles.viewTab} ${
+                activeView === 'rapor' ? styles.viewTabActive : ''
+              }`}
+              onClick={() => setActiveView('rapor')}
             >
-              <option value="ALL">Tüm durumlar</option>
-              {DURUM_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              Stok Raporu
+            </button>
           </div>
 
-          <div className={styles.chips}>
-            {search !== '' && (
-              <span className={styles.chip}>
-                Arama: {search}
-                <button
-                  type="button"
-                  className={styles.chipClose}
-                  aria-label="Aramayı temizle"
-                  onClick={() => setSearch('')}
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {kategoriFilter !== 'ALL' && (
-              <span className={styles.chip}>
-                Kategori: {KATEGORI_LABEL[kategoriFilter]}
-                <button
-                  type="button"
-                  className={styles.chipClose}
-                  aria-label="Kategori filtresini temizle"
-                  onClick={() => setKategoriFilter('ALL')}
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {durumFilter !== 'ALL' && (
-              <span className={styles.chip}>
-                Durum: {DURUM_LABEL[durumFilter]}
-                <button
-                  type="button"
-                  className={styles.chipClose}
-                  aria-label="Durum filtresini temizle"
-                  onClick={() => setDurumFilter('ALL')}
-                >
-                  ×
-                </button>
-              </span>
-            )}
-          </div>
+          {activeView === 'rapor' ? (
+            <StokRapor items={items} />
+          ) : (
+            <>
+              <section className={styles.summary}>
+                <div className={styles.summaryCard}>
+                  <span className={styles.summaryLabel}>Listelenen kartlar</span>
+                  <span className={styles.summaryValue}>{filtered.length}</span>
+                </div>
+                <div className={styles.summaryCard}>
+                  <span className={styles.summaryLabel}>Aktif kart</span>
+                  <span className={styles.summaryValue}>{activeCount}</span>
+                </div>
+                <div className={styles.summaryCard}>
+                  <span className={styles.summaryLabel}>
+                    Toplam stok değeri
+                  </span>
+                  <span className={styles.summaryValue}>
+                    {formatCurrency(totalValue)}
+                  </span>
+                </div>
+              </section>
 
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Kod</th>
-                  <th>Ad</th>
-                  <th>Kategori</th>
-                  <th className={styles.numeric}>Stok</th>
-                  <th className={styles.numeric}>Birim Fiyat</th>
-                  <th>Durum</th>
-                  <th>Depo</th>
-                  <th>İşlemler</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className={styles.empty}>
-                      Aramanıza uyan kayıt yok.
-                      {hasFilter && (
-                        <>
-                          {' '}
-                          <button
-                            type="button"
-                            className={styles.linkButton}
-                            onClick={clearFilters}
-                          >
-                            Filtreleri temizle
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <Link
-                          to={`/stok-karti/${item.id}`}
-                          className={styles.codeLink}
-                        >
-                          {item.kod}
-                        </Link>
-                      </td>
-                      <td className={styles.name}>{item.ad}</td>
-                      <td>{KATEGORI_LABEL[item.kategori]}</td>
-                      <td className={styles.numeric}>
-                        {formatNumber(item.stokMiktari)}{' '}
-                        {BIRIM_LABEL[item.birim]}
-                        {item.stokMiktari === 0 && (
-                          <span
-                            className={`${styles.badge} ${styles.badgeWarning} ${styles.stockNote}`}
-                          >
-                            Stok yok
-                          </span>
-                        )}
-                      </td>
-                      <td className={styles.numeric}>
-                        {formatCurrency(item.birimFiyat)}
-                      </td>
-                      <td>
-                        <span
-                          className={`${styles.badge} ${
-                            item.durum === Durum.Aktif
-                              ? styles.badgeActive
-                              : styles.badgePassive
-                          }`}
-                        >
-                          {DURUM_LABEL[item.durum]}
-                        </span>
-                      </td>
-                      <td className={styles.muted}>{item.depoAdi || '—'}</td>
-                      <td>
-                        <div className={styles.actions}>
-                          <Link
-                            to={`/stok-karti/${item.id}`}
-                            className={styles.actionButton}
-                          >
-                            Düzenle
-                          </Link>
-                          <button
-                            type="button"
-                            className={styles.actionButton}
-                            onClick={() => setQuickEditId(item.id)}
-                          >
-                            Hızlı
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.actionButton} ${styles.danger}`}
-                            onClick={() => handleDelete(item.id)}
-                          >
-                            Sil
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+              <div className={styles.toolbar}>
+                <input
+                  type="text"
+                  className={styles.search}
+                  placeholder="Ad veya kod ara…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+
+                <select
+                  className={styles.select}
+                  value={kategoriFilter}
+                  onChange={(e) =>
+                    setKategoriFilter(e.target.value as KategoriFilter)
+                  }
+                >
+                  <option value="ALL">Tüm kategoriler</option>
+                  {KATEGORI_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  className={styles.select}
+                  value={durumFilter}
+                  onChange={(e) =>
+                    setDurumFilter(e.target.value as DurumFilter)
+                  }
+                >
+                  <option value="ALL">Tüm durumlar</option>
+                  {DURUM_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={styles.chips}>
+                {search !== '' && (
+                  <span className={styles.chip}>
+                    Arama: {search}
+                    <button
+                      type="button"
+                      className={styles.chipClose}
+                      aria-label="Aramayı temizle"
+                      onClick={() => setSearch('')}
+                    >
+                      ×
+                    </button>
+                  </span>
                 )}
-              </tbody>
-            </table>
-          </div>
+                {kategoriFilter !== 'ALL' && (
+                  <span className={styles.chip}>
+                    Kategori: {KATEGORI_LABEL[kategoriFilter]}
+                    <button
+                      type="button"
+                      className={styles.chipClose}
+                      aria-label="Kategori filtresini temizle"
+                      onClick={() => setKategoriFilter('ALL')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {durumFilter !== 'ALL' && (
+                  <span className={styles.chip}>
+                    Durum: {DURUM_LABEL[durumFilter]}
+                    <button
+                      type="button"
+                      className={styles.chipClose}
+                      aria-label="Durum filtresini temizle"
+                      onClick={() => setDurumFilter('ALL')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Kod</th>
+                      <th>Ad</th>
+                      <th>Kategori</th>
+                      <th className={styles.numeric}>Stok</th>
+                      <th className={styles.numeric}>Birim Fiyat</th>
+                      <th>Durum</th>
+                      <th>Depo</th>
+                      <th>İşlemler</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className={styles.empty}>
+                          Aramanıza uyan kayıt yok.
+                          {hasFilter && (
+                            <>
+                              {' '}
+                              <button
+                                type="button"
+                                className={styles.linkButton}
+                                onClick={clearFilters}
+                              >
+                                Filtreleri temizle
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ) : (
+                      filtered.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <Link
+                              to={`/stok-karti/${item.id}`}
+                              className={styles.codeLink}
+                            >
+                              {item.kod}
+                            </Link>
+                          </td>
+                          <td className={styles.name}>{item.ad}</td>
+                          <td>{KATEGORI_LABEL[item.kategori]}</td>
+                          <td className={styles.numeric}>
+                            {formatNumber(item.stokMiktari)}{' '}
+                            {BIRIM_LABEL[item.birim]}
+                            {item.stokMiktari === 0 && (
+                              <span
+                                className={`${styles.badge} ${styles.badgeWarning} ${styles.stockNote}`}
+                              >
+                                Stok yok
+                              </span>
+                            )}
+                          </td>
+                          <td className={styles.numeric}>
+                            {formatCurrency(item.birimFiyat)}
+                          </td>
+                          <td>
+                            <span
+                              className={`${styles.badge} ${
+                                item.durum === Durum.Aktif
+                                  ? styles.badgeActive
+                                  : styles.badgePassive
+                              }`}
+                            >
+                              {DURUM_LABEL[item.durum]}
+                            </span>
+                          </td>
+                          <td className={styles.muted}>
+                            {item.depoAdi || '—'}
+                          </td>
+                          <td>
+                            <div className={styles.actions}>
+                              <Link
+                                to={`/stok-karti/${item.id}`}
+                                className={styles.actionButton}
+                              >
+                                Düzenle
+                              </Link>
+                              <button
+                                type="button"
+                                className={styles.actionButton}
+                                onClick={() => setQuickEditId(item.id)}
+                              >
+                                Hızlı
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.actionButton} ${styles.danger}`}
+                                onClick={() => handleDelete(item.id)}
+                              >
+                                Sil
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </>
       )}
 
