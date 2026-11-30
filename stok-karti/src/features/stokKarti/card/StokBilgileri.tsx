@@ -1,12 +1,12 @@
 import type { FocusEvent } from 'react';
 import type { FormikProps } from 'formik';
-import type { StokKartiForm } from '../../../types/stokKarti.types';
+import type { StokKartiFormValues } from '../../../types/stokKarti.types';
 import { formatCurrency } from '../../../utils/_project/stokKarti';
 import Field from './Field';
 import styles from './StokKartiCard.module.scss';
 
 interface StokBilgileriProps {
-  formik: FormikProps<StokKartiForm>;
+  formik: FormikProps<StokKartiFormValues>;
   stokDegeri: number;
   onDepoSec: () => void;
 }
@@ -38,6 +38,7 @@ function StokBilgileri({ formik, stokDegeri, onDepoSec }: StokBilgileriProps) {
               id="stokMiktari"
               name="stokMiktari"
               type="number"
+              placeholder="0"
               step="any"
               className={inputClass('stokMiktari')}
               value={formik.values.stokMiktari}
@@ -57,6 +58,7 @@ function StokBilgileri({ formik, stokDegeri, onDepoSec }: StokBilgileriProps) {
               id="birimFiyat"
               name="birimFiyat"
               type="number"
+              placeholder="0"
               step="any"
               className={inputClass('birimFiyat')}
               value={formik.values.birimFiyat}

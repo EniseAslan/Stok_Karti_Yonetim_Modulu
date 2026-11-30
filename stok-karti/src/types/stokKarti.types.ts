@@ -72,3 +72,10 @@ export interface Depo {
   adi: string;
 }
 
+export type StokKartiFormValues = Omit<
+  StokKartiForm,
+  'stokMiktari' | 'birimFiyat'
+> & {
+  stokMiktari: number | '';
+  birimFiyat: number | '';
+};

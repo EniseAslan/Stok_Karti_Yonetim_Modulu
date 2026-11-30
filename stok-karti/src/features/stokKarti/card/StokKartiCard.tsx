@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type SubmitEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useState, type ReactNode, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -22,6 +16,7 @@ import {
   type Depo,
   type StokKarti,
   type StokKartiForm,
+  type StokKartiFormValues,
 } from '../../../types/stokKarti.types';
 import { hesaplaStokDegeri } from '../../../utils/_project/stokKarti';
 import DepoModal from '../modal/DepoModal';
@@ -29,32 +24,32 @@ import GenelBilgiler from './GenelBilgiler';
 import StokBilgileri from './StokBilgileri';
 import styles from './StokKartiCard.module.scss';
 
+const requiredNumber = (label: string) =>
+  Yup.number()
+    .transform((value, original) => (original === '' ? undefined : value))
+    .typeError(`${label} bir sayı olmalıdır`)
+    .min(0, `${label} 0 veya daha büyük olmalıdır`)
+    .required(`${label} zorunludur`);
+
 const validationSchema = Yup.object({
   ad: Yup.string().trim().required('Ad zorunludur'),
-  stokMiktari: Yup.number()
-    .typeError('Stok miktarı bir sayı olmalıdır')
-    .min(0, 'Stok miktarı 0 veya daha büyük olmalıdır')
-    .required('Stok miktarı zorunludur'),
-  birimFiyat: Yup.number()
-    .typeError('Birim fiyat bir sayı olmalıdır')
-    .min(0, 'Birim fiyat 0 veya daha büyük olmalıdır')
-    .required('Birim fiyat zorunludur'),
+  stokMiktari: requiredNumber('Stok miktarı'),
+  birimFiyat: requiredNumber('Birim fiyat'),
 });
 
-const EMPTY_FORM: StokKartiForm = {
+const EMPTY_FORM: StokKartiFormValues = {
   ad: '',
   kod: '',
   kategori: Kategori.Hammadde,
   birim: Birim.Adet,
-  stokMiktari: 0,
-  birimFiyat: 0,
+  stokMiktari: '',
+  birimFiyat: '',
   durum: Durum.Aktif,
   depoId: 0,
   depoAdi: '',
 };
 
 type TabKey = 'genel' | 'stok';
-
 const TABS: { key: TabKey; label: string; fields: (keyof StokKartiForm)[] }[] =
   [
     { key: 'genel', label: 'Genel Bilgiler', fields: ['ad'] },
@@ -80,7 +75,6 @@ function StokKartiCard({
 }: StokKartiCardProps) {
   const params = useParams();
   const navigate = useNavigate();
-
   const routeId = params.id !== undefined ? Number(params.id) : undefined;
   const recordId = isInModal ? stokId : routeId;
   const isNew = recordId === undefined;
@@ -92,20 +86,27 @@ function StokKartiCard({
   const [depoModalOpen, setDepoModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TabKey>('genel');
 
-  const formik = useFormik<StokKartiForm>({
+  const formik = useFormik<StokKartiFormValues>({
     initialValues: EMPTY_FORM,
     validationSchema,
     onSubmit: async (values) => {
       setSaveError(null);
       try {
+        const payload: StokKartiForm = {
+          ...values,
+          stokMiktari: Number(values.stokMiktari),
+          birimFiyat: Number(values.birimFiyat),
+        };
+
         const saved =
           recordId === undefined
-            ? await createStokKarti(values)
-            : await updateStokKarti(recordId, values);
+            ? await createStokKarti(payload)
+            : await updateStokKarti(recordId, payload);
 
         if (isInModal) {
           onSaved?.(saved);
         } else {
+
           navigate('/stok-karti', {
             state: {
               notification:
@@ -125,7 +126,6 @@ function StokKartiCard({
 
   const { setValues } = formik;
 
-
   useEffect(() => {
     if (recordId === undefined) return;
 
@@ -143,9 +143,13 @@ function StokKartiCard({
     load();
   }, [recordId, setValues]);
 
+
   const stokDegeri = useMemo(
     () =>
-      hesaplaStokDegeri(formik.values.stokMiktari, formik.values.birimFiyat),
+      hesaplaStokDegeri(
+        Number(formik.values.stokMiktari),
+        Number(formik.values.birimFiyat),
+      ),
     [formik.values.stokMiktari, formik.values.birimFiyat],
   );
 
@@ -158,6 +162,7 @@ function StokKartiCard({
     });
     setDepoModalOpen(false);
   };
+
 
   const handleDelete = async () => {
     if (recordId === undefined) return;
@@ -176,6 +181,7 @@ function StokKartiCard({
     }
   };
 
+
   const handleFormSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const errors = await formik.validateForm();
@@ -190,8 +196,9 @@ function StokKartiCard({
     );
 
   const title = isNew ? 'Yeni Stok Kartı' : `Stok Kartı #${recordId}`;
-
   const showValidationSummary = formik.submitCount > 0 && !formik.isValid;
+
+ 
   const wrap = (body: ReactNode) =>
     isInModal ? (
       <div className={styles.overlay}>

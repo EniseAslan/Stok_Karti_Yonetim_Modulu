@@ -3,13 +3,13 @@ import {
   BIRIM_OPTIONS,
   DURUM_OPTIONS,
   KATEGORI_OPTIONS,
-  type StokKartiForm,
+   type StokKartiFormValues,
 } from '../../../types/stokKarti.types';
 import Field from './Field';
 import styles from './StokKartiCard.module.scss';
 
 interface GenelBilgilerProps {
-  formik: FormikProps<StokKartiForm>;
+  formik: FormikProps<StokKartiFormValues>;
 }
 
 function GenelBilgiler({ formik }: GenelBilgilerProps) {
